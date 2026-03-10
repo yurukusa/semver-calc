@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Semver Calculator — Semantic Versioning Range Checker</title>
+<meta name="description" content="Check if a version satisfies a semver range. Bump major/minor/patch. Compare versions. Explain semver ranges. No signup.">
+<link rel="canonical" href="https://yurukusa.github.io/semver-calc/">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Semver Calculator","description":"Check semver range satisfaction, bump versions, compare versions, and explain ranges.","url":"https://yurukusa.github.io/semver-calc/","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Organization","name":"yurukusa","url":"https://github.com/yurukusa"}}
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0a0a0a;color:#e6e6e6;min-height:100vh}
+.container{max-width:800px;margin:0 auto;padding:20px 16px}
+h1{text-align:center;font-size:1.6rem;margin-bottom:4px;color:#fff}
+.sub{text-align:center;color:#888;font-size:0.85rem;margin-bottom:20px}
+.tabs{display:flex;gap:6px;margin-bottom:16px;justify-content:center}
+.tab{padding:8px 16px;border-radius:8px;border:1px solid #333;background:#161616;color:#888;cursor:pointer;font-size:0.85rem;font-weight:600}
+.tab.active{background:#1a2744;color:#4da6ff;border-color:#2a4a7a}
+.panel{display:none}.panel.active{display:block}
+.section{background:#161616;border:1px solid #222;border-radius:10px;padding:16px;margin-bottom:14px}
+.section h3{font-size:0.9rem;color:#4da6ff;margin-bottom:10px}
+label{display:block;font-size:0.8rem;color:#aaa;margin-bottom:4px;font-weight:600}
+input{width:100%;padding:10px 12px;border-radius:6px;border:1px solid #333;background:#161616;color:#fff;font-size:1rem;outline:none;font-family:'Fira Code',monospace}
+input:focus{border-color:#3b82f6}
+.row{display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.col{flex:1;min-width:150px}
+.result{padding:16px;border-radius:8px;margin-top:12px;font-size:0.95rem;text-align:center;font-weight:600}
+.result.yes{background:#1a3a1a;color:#3fb950;border:1px solid #2a5a2a}
+.result.no{background:#3a1a1a;color:#f85149;border:1px solid #5a2a2a}
+.result.info{background:#1a2744;color:#4da6ff;border:1px solid #2a4a7a}
+.bump-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.bump-card{background:#1c1c1c;border:1px solid #2a2a2a;border-radius:8px;padding:14px;text-align:center;cursor:pointer}
+.bump-card:hover{border-color:#3b82f6}
+.bump-card .label{font-size:0.75rem;color:#888;margin-bottom:4px}
+.bump-card .ver{font-size:1.2rem;color:#fff;font-family:'Fira Code',monospace}
+.explain{background:#0d1117;border:1px solid #333;border-radius:8px;padding:14px;margin-top:12px;font-size:0.85rem;color:#c9d1d9;line-height:1.6}
+.examples{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.example{padding:4px 10px;border-radius:4px;border:1px solid #333;background:#161616;color:#888;cursor:pointer;font-size:0.78rem;font-family:'Fira Code',monospace}
+.example:hover{border-color:#3b82f6;color:#4da6ff}
+.toast{position:fixed;bottom:20px;right:20px;background:#238636;color:#fff;padding:10px 20px;border-radius:8px;font-size:0.85rem;display:none;z-index:99}
+.footer{text-align:center;margin-top:24px;padding:16px 0;border-top:1px solid #222}
+.footer a{color:#4da6ff;text-decoration:none;font-size:0.8rem}
+.related{margin-top:20px;text-align:center;font-size:0.8rem;color:#666}
+.related a{color:#4da6ff;text-decoration:none;margin:0 8px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Semver Calculator</h1>
+<p class="sub">Semantic versioning range checker and bumper</p>
+
+<div class="tabs">
+<div class="tab active" onclick="showTab('check')">Range Check</div>
+<div class="tab" onclick="showTab('bump')">Bump</div>
+<div class="tab" onclick="showTab('compare')">Compare</div>
+<div class="tab" onclick="showTab('explain')">Explain</div>
+</div>
+
+<div class="panel active" id="p-check">
+<div class="section">
+<h3>Does version satisfy range?</h3>
+<div class="row">
+<div class="col"><label>Version</label><input id="chkVer" value="2.3.1" oninput="checkRange()"></div>
+<div class="col"><label>Range</label><input id="chkRange" value="^2.0.0" oninput="checkRange()"></div>
+</div>
+<div class="examples">
+<span class="example" onclick="setRange('^1.2.3')">^1.2.3</span>
+<span class="example" onclick="setRange('~1.2.3')">~1.2.3</span>
+<span class="example" onclick="setRange('>=1.0.0 <3.0.0')">>=1.0.0 &lt;3.0.0</span>
+<span class="example" onclick="setRange('1.x')">1.x</span>
+<span class="example" onclick="setRange('*')">*</span>
+</div>
+<div id="checkResult"></div>
+</div>
+</div>
+
+<div class="panel" id="p-bump">
+<div class="section">
+<h3>Bump Version</h3>
+<label>Current Version</label>
+<input id="bumpVer" value="1.2.3" oninput="bump()">
+<div class="bump-grid" id="bumpGrid"></div>
+</div>
+</div>
+
+<div class="panel" id="p-compare">
+<div class="section">
+<h3>Compare Two Versions</h3>
+<div class="row">
+<div class="col"><label>Version A</label><input id="cmpA" value="1.2.3" oninput="compare()"></div>
+<div class="col"><label>Version B</label><input id="cmpB" value="2.0.0" oninput="compare()"></div>
+</div>
+<div id="cmpResult"></div>
+</div>
+</div>
+
+<div class="panel" id="p-explain">
+<div class="section">
+<h3>Explain Range</h3>
+<label>Range</label>
+<input id="explRange" value="^1.2.3" oninput="explain()">
+<div class="examples">
+<span class="example" onclick="setExplain('^1.2.3')">^1.2.3</span>
+<span class="example" onclick="setExplain('~1.2.3')">~1.2.3</span>
+<span class="example" onclick="setExplain('1.2.x')">1.2.x</span>
+<span class="example" onclick="setExplain('>=1.0.0 <2.0.0')">>=1.0.0 &lt;2.0.0</span>
+<span class="example" onclick="setExplain('1.2.3 - 2.3.4')">1.2.3 - 2.3.4</span>
+<span class="example" onclick="setExplain('1 || 2')">1 || 2</span>
+</div>
+<div class="explain" id="explResult"></div>
+</div>
+</div>
+
+<div class="footer"><a href="https://yurukusa.github.io/dev-toolkit/">Dev Toolkit</a></div>
+<div class="related">Related: <a href="https://yurukusa.github.io/npm-health/">npm Health</a> | <a href="https://yurukusa.github.io/package-json-gen/">package.json Gen</a> | <a href="https://yurukusa.github.io/npm-compare/">npm Compare</a></div>
+</div>
+
+<script>
+function parse(v){
+  const m=v.trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/);
+  if(!m)return null;
+  return{major:+m[1],minor:+m[2],patch:+m[3],pre:m[4]||''};
+}
+
+function cmpVer(a,b){
+  if(a.major!==b.major)return a.major-b.major;
+  if(a.minor!==b.minor)return a.minor-b.minor;
+  return a.patch-b.patch;
+}
+
+function gte(v,min){return cmpVer(v,min)>=0}
+function lt(v,max){return cmpVer(v,max)<0}
+function lte(v,max){return cmpVer(v,max)<=0}
+function eq(v,t){return cmpVer(v,t)===0}
+
+function satisfies(ver,range){
+  const v=parse(ver);
+  if(!v)return false;
+  range=range.trim();
+  if(range==='*'||range==='')return true;
+
+  // OR groups
+  if(range.includes('||')){
+    return range.split('||').some(r=>satisfies(ver,r.trim()));
+  }
+
+  // Hyphen range: 1.2.3 - 2.3.4
+  const hyp=range.match(/^(\d+\.\d+\.\d+)\s+-\s+(\d+\.\d+\.\d+)$/);
+  if(hyp){
+    const lo=parse(hyp[1]),hi=parse(hyp[2]);
+    return lo&&hi&&gte(v,lo)&&lte(v,hi);
+  }
+
+  // Multiple comparators (AND)
+  const parts=range.split(/\s+/).filter(Boolean);
+  if(parts.length>1 && !parts[0].startsWith('^') && !parts[0].startsWith('~')){
+    return parts.every(p=>satisfies(ver,p));
+  }
+
+  // Caret ^
+  if(range.startsWith('^')){
+    const base=parse(range.slice(1));
+    if(!base)return false;
+    if(base.major>0)return v.major===base.major&&gte(v,base);
+    if(base.minor>0)return v.major===0&&v.minor===base.minor&&v.patch>=base.patch;
+    return eq(v,base);
+  }
+
+  // Tilde ~
+  if(range.startsWith('~')){
+    const base=parse(range.slice(1));
+    if(!base)return false;
+    return v.major===base.major&&v.minor===base.minor&&v.patch>=base.patch;
+  }
+
+  // X-ranges: 1.x, 1.2.x
+  if(range.includes('x')||range.includes('X')||range.includes('*')){
+    const p=range.replace(/[xX*]/g,'0').split('.');
+    if(p.length===1)return v.major===+p[0];
+    if(range.match(/\d+\.[xX*]/))return v.major===+p[0];
+    if(range.match(/\d+\.\d+\.[xX*]/))return v.major===+p[0]&&v.minor===+p[1];
+  }
+
+  // Comparators
+  const comp=range.match(/^(>=|<=|>|<|=)?\s*(\d+\.\d+\.\d+)$/);
+  if(comp){
+    const op=comp[1]||'=';
+    const t=parse(comp[2]);
+    if(!t)return false;
+    if(op==='>=')return gte(v,t);
+    if(op==='>')return cmpVer(v,t)>0;
+    if(op==='<=')return lte(v,t);
+    if(op==='<')return lt(v,t);
+    return eq(v,t);
+  }
+
+  // Plain version
+  const plain=parse(range);
+  if(plain)return eq(v,plain);
+
+  return false;
+}
+
+function showTab(t){
+  document.querySelectorAll('.tab').forEach((el,i)=>{
+    const names=['check','bump','compare','explain'];
+    el.classList.toggle('active',names[i]===t);
+  });
+  document.querySelectorAll('.panel').forEach(el=>el.classList.remove('active'));
+  document.getElementById('p-'+t).classList.add('active');
+}
+
+function setRange(r){document.getElementById('chkRange').value=r;checkRange()}
+function setExplain(r){document.getElementById('explRange').value=r;explain()}
+
+function checkRange(){
+  const ver=document.getElementById('chkVer').value;
+  const range=document.getElementById('chkRange').value;
+  const el=document.getElementById('checkResult');
+  if(!parse(ver)){el.innerHTML='<div class="result no">Invalid version</div>';return}
+  const ok=satisfies(ver,range);
+  el.innerHTML=`<div class="result ${ok?'yes':'no'}">${ver} ${ok?'satisfies':'does NOT satisfy'} ${range}</div>`;
+}
+
+function bump(){
+  const v=parse(document.getElementById('bumpVer').value);
+  const el=document.getElementById('bumpGrid');
+  if(!v){el.innerHTML='<div class="result no" style="grid-column:span 3">Invalid version</div>';return}
+  const bumps=[
+    {label:'Major',ver:`${v.major+1}.0.0`},
+    {label:'Minor',ver:`${v.major}.${v.minor+1}.0`},
+    {label:'Patch',ver:`${v.major}.${v.minor}.${v.patch+1}`}
+  ];
+  el.innerHTML=bumps.map(b=>`<div class="bump-card" onclick="navigator.clipboard.writeText('${b.ver}');document.getElementById('toast').style.display='block';setTimeout(()=>document.getElementById('toast').style.display='none',1500)">
+    <div class="label">${b.label}</div><div class="ver">${b.ver}</div></div>`).join('');
+}
+
+function compare(){
+  const a=parse(document.getElementById('cmpA').value);
+  const b=parse(document.getElementById('cmpB').value);
+  const el=document.getElementById('cmpResult');
+  if(!a||!b){el.innerHTML='<div class="result no">Invalid version(s)</div>';return}
+  const c=cmpVer(a,b);
+  const va=document.getElementById('cmpA').value;
+  const vb=document.getElementById('cmpB').value;
+  if(c<0)el.innerHTML=`<div class="result info">${va} &lt; ${vb}</div>`;
+  else if(c>0)el.innerHTML=`<div class="result info">${va} &gt; ${vb}</div>`;
+  else el.innerHTML=`<div class="result yes">${va} = ${vb}</div>`;
+}
+
+function explain(){
+  const range=document.getElementById('explRange').value.trim();
+  const el=document.getElementById('explResult');
+  let text='';
+  if(range.startsWith('^')){
+    const b=parse(range.slice(1));
+    if(b){
+      if(b.major>0) text=`Compatible with ${range.slice(1)}.\nAllows: >=${range.slice(1)} and <${b.major+1}.0.0\nMeaning: Same major version, any minor/patch upgrade.`;
+      else text=`Compatible with ${range.slice(1)}.\nAllows changes that do not modify the left-most non-zero digit.`;
+    }
+  } else if(range.startsWith('~')){
+    const b=parse(range.slice(1));
+    if(b) text=`Approximately equivalent to ${range.slice(1)}.\nAllows: >=${range.slice(1)} and <${b.major}.${b.minor+1}.0\nMeaning: Same major.minor, only patch upgrades.`;
+  } else if(range.includes('||')){
+    text=`OR condition: satisfies ANY of:\n${range.split('||').map(r=>'  • '+r.trim()).join('\n')}`;
+  } else if(range.includes(' - ')){
+    const parts=range.split(' - ');
+    text=`Inclusive range: >=${parts[0].trim()} and <=${parts[1].trim()}`;
+  } else if(range.includes('x')||range.includes('X')){
+    text=`Wildcard range: any version matching the pattern ${range}\nx matches any number in that position.`;
+  } else if(range==='*'){
+    text='Matches any version.';
+  } else {
+    text=`Exact match or comparator: ${range}`;
+  }
+  el.textContent=text||'Enter a semver range to see its explanation.';
+}
+
+checkRange();
+bump();
+explain();
+</script>
+<div class="toast" id="toast">Copied!</div>
+</body>
+</html>
